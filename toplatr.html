@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icon.png">
+<title>TOPLATR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#000000;
+  --surface:#0d0d0d;
+  --surface2:#151515;
+  --border:rgba(255,255,255,0.07);
+  --border2:rgba(255,255,255,0.13);
+  --text:#f0f0f0;
+  --muted:rgba(240,240,240,0.38);
+  --blue:#5b9bd5;
+  --blue-light:#7ab3e0;
+  --blue-dim:rgba(91,155,213,0.12);
+  --blue-border:rgba(91,155,213,0.35);
+  --r:13px;
+}
+html,body{min-height:100%;background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;-webkit-tap-highlight-color:transparent;}
+body{display:flex;flex-direction:column;align-items:center;padding:1.5rem 1rem 3rem;}
+
+.logo{font-family:'Syne',sans-serif;font-weight:800;font-size:1.9rem;letter-spacing:-0.04em;margin-bottom:0.2rem;}
+.logo span{color:var(--blue-light);}
+.subtitle{font-size:0.82rem;color:var(--muted);margin-bottom:1.75rem;letter-spacing:0.02em;}
+
+.container{width:100%;max-width:460px;display:flex;flex-direction:column;gap:1.1rem;}
+
+/* UPLOAD */
+.upload-area{border:1.5px dashed var(--blue-border);border-radius:var(--r);padding:1.75rem 1rem;display:flex;flex-direction:column;align-items:center;gap:0.6rem;cursor:pointer;transition:border-color 0.2s,background 0.2s;background:var(--surface);}
+.upload-area:hover{background:var(--blue-dim);border-color:var(--blue);}
+.upload-icon{font-size:2.2rem;}
+.upload-text strong{color:var(--text);display:block;font-size:0.95rem;margin-bottom:3px;text-align:center;}
+.upload-text span{font-size:0.8rem;color:var(--muted);text-align:center;display:block;}
+#fileInput{display:none;}
+#preview-wrap{display:none;position:relative;}
+#preview{width:100%;border-radius:var(--r);display:block;max-height:280px;object-fit:contain;background:var(--surface);}
+.change-btn{position:absolute;top:10px;right:10px;padding:5px 12px;border-radius:999px;border:1px solid var(--border2);background:rgba(0,0,0,0.75);color:var(--text);font-size:0.78rem;cursor:pointer;}
+
+/* BUTTONS */
+.big-btn{width:100%;padding:0.9rem;border:none;border-radius:var(--r);font-family:'Syne',sans-serif;font-weight:700;font-size:1rem;cursor:pointer;transition:transform 0.15s,opacity 0.15s,box-shadow 0.2s;}
+.big-btn:active{transform:scale(0.97);}
+.big-btn:disabled{opacity:0.3;cursor:not-allowed;}
+.btn-blue{background:var(--blue);color:#000;box-shadow:0 3px 16px rgba(91,155,213,0.2);}
+.btn-blue:not(:disabled):hover{box-shadow:0 5px 22px rgba(91,155,213,0.35);}
+.btn-outline{background:transparent;border:1px solid var(--blue-border);color:var(--blue-light);}
+.btn-outline:hover{background:var(--blue-dim);}
+
+/* SEARCH */
+.search-wrap{display:flex;gap:8px;}
+.inp{flex:1;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px 13px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:0.9rem;outline:none;transition:border-color 0.2s;}
+.inp:focus{border-color:var(--blue-border);}
+.inp::placeholder{color:var(--muted);}
+input[type=number].inp{-moz-appearance:textfield;}
+input[type=number].inp::-webkit-inner-spin-button{-webkit-appearance:none;}
+.search-btn{padding:10px 16px;border:none;border-radius:10px;background:var(--blue);color:#000;font-family:'Syne',sans-serif;font-weight:700;font-size:0.9rem;cursor:pointer;white-space:nowrap;transition:opacity 0.15s;}
+.search-btn:hover{opacity:0.85;}
+
+/* DIVIDER */
+.or-divider{display:flex;align-items:center;gap:10px;}
+.or-divider div{flex:1;height:1px;background:var(--border);}
+.or-divider span{font-size:0.75rem;color:var(--muted);}
+
+/* STATUS */
+.status-wrap{min-height:36px;display:flex;align-items:center;justify-content:center;}
+.status{font-size:0.85rem;color:var(--muted);text-align:center;}
+.spinner{display:inline-block;width:13px;height:13px;border:2px solid rgba(91,155,213,0.3);border-top-color:var(--blue);border-radius:50%;animation:spin 0.7s linear infinite;margin-left:7px;vertical-align:middle;}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* PROGRESS BAR */
+.progress-wrap{width:100%;height:3px;background:var(--surface2);border-radius:999px;overflow:hidden;display:none;}
+.progress-bar{height:100%;background:var(--blue);border-radius:999px;width:0%;transition:width 0.3s;}
+
+/* RESULTS */
+.results-grid{display:flex;flex-direction:column;gap:8px;}
+.card-item{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:0.9rem;display:flex;gap:11px;align-items:flex-start;cursor:pointer;transition:border-color 0.2s,background 0.2s;}
+.card-item:hover{border-color:var(--blue-border);background:var(--blue-dim);}
+.card-thumb{width:54px;flex-shrink:0;border-radius:6px;display:block;}
+.card-info{flex:1;min-width:0;}
+.card-name{font-family:'Syne',sans-serif;font-weight:700;font-size:0.9rem;margin-bottom:3px;}
+.card-meta{font-size:0.75rem;color:var(--muted);margin-bottom:4px;}
+.card-set{font-size:0.72rem;color:var(--muted);}
+.price-badge{font-size:0.78rem;padding:4px 10px;border-radius:999px;background:var(--blue-dim);color:var(--blue-light);font-weight:700;flex-shrink:0;align-self:center;border:1px solid var(--blue-border);white-space:nowrap;}
+.no-badge{font-size:0.72rem;padding:4px 10px;border-radius:999px;background:var(--surface2);color:var(--muted);flex-shrink:0;align-self:center;white-space:nowrap;}
+
+/* DETAIL */
+.detail-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:1.25rem;display:none;}
+.detail-card.show{display:block;}
+.back-btn{background:transparent;border:1px solid var(--border2);border-radius:8px;padding:6px 13px;color:var(--muted);font-family:'DM Sans',sans-serif;font-size:0.82rem;cursor:pointer;margin-bottom:1rem;transition:color 0.15s;}
+.back-btn:hover{color:var(--text);}
+.detail-top{display:flex;gap:14px;margin-bottom:1.25rem;}
+.detail-img{width:95px;flex-shrink:0;border-radius:8px;box-shadow:0 4px 20px rgba(0,0,0,0.5);}
+.detail-name{font-family:'Syne',sans-serif;font-weight:800;font-size:1.15rem;margin-bottom:3px;}
+.detail-set{font-size:0.78rem;color:var(--muted);margin-bottom:10px;line-height:1.5;}
+.rarity-badge{display:inline-block;font-size:0.7rem;padding:3px 9px;border-radius:999px;background:var(--blue-dim);color:var(--blue-light);border:1px solid var(--blue-border);}
+.section-label{font-size:0.68rem;font-weight:500;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted);margin:1rem 0 0.6rem;}
+.divider{height:1px;background:var(--border);margin:1rem 0;}
+.prices-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.price-box{background:var(--surface2);border-radius:10px;padding:10px 12px;border:1px solid var(--border);}
+.price-type{font-size:0.7rem;color:var(--muted);margin-bottom:4px;}
+.price-val{font-family:'Syne',sans-serif;font-weight:700;font-size:1.05rem;color:var(--blue-light);}
+.price-usd{font-size:0.72rem;color:var(--muted);margin-top:2px;}
+.kur-note{font-size:0.72rem;color:var(--muted);margin-top:10px;text-align:center;line-height:1.5;}
+.no-price{font-size:0.85rem;color:var(--muted);font-style:italic;padding:0.5rem 0;}
+.tcg-link{display:block;margin-top:1rem;padding:9px;border-radius:10px;border:1px solid var(--blue-border);color:var(--blue-light);text-align:center;text-decoration:none;font-size:0.85rem;transition:background 0.15s;}
+.tcg-link:hover{background:var(--blue-dim);}
+</style>
+</head>
+<body>
+
+<div class="logo">TOPLA<span>TR</span></div>
+<div class="subtitle">Pokemon kart fiyat bulucu &nbsp;·&nbsp; <span id="kurBadge" style="color:var(--blue-light);">kur yükleniyor...</span></div>
+
+<div class="container">
+
+  <!-- UPLOAD -->
+  <div class="upload-area" id="uploadArea" onclick="document.getElementById('fileInput').click()">
+    <div class="upload-icon">📷</div>
+    <div class="upload-text">
+      <strong>Kart fotoğrafı yükle</strong>
+      <span>Tıkla veya sürükle bırak</span>
+    </div>
+  </div>
+  <div id="preview-wrap">
+    <img id="preview" src="" alt="Kart">
+    <button class="change-btn" onclick="resetUpload()">Değiştir</button>
+  </div>
+  <input type="file" id="fileInput" accept="image/*" capture="environment" onchange="handleFile(event)">
+
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-bar" id="progressBar"></div>
+  </div>
+
+  <button class="big-btn btn-blue" id="scanBtn" onclick="scanCard()" style="display:none;">
+    Kartı Tara ve Fiyat Bul
+  </button>
+
+  <!-- OR -->
+  <div class="or-divider">
+    <div></div><span>veya kart adını yaz</span><div></div>
+  </div>
+
+  <!-- SEARCH -->
+  <div class="search-wrap">
+    <input class="inp" type="text" id="searchInp" placeholder="Charizard, Pikachu, Mewtwo..." onkeydown="if(event.key==='Enter')searchCard()">
+    <button class="search-btn" onclick="searchCard()">Ara</button>
+  </div>
+
+  <!-- STATUS -->
+  <div class="status-wrap"><div class="status" id="status"></div></div>
+
+  <!-- RESULTS -->
+  <div class="results-grid" id="resultsGrid"></div>
+
+  <!-- DETAIL -->
+  <div class="detail-card" id="detailCard">
+    <button class="back-btn" onclick="closeDetail()">← Geri dön</button>
+    <div class="detail-top">
+      <img class="detail-img" id="detailImg" src="" alt="">
+      <div>
+        <div class="detail-name" id="detailName"></div>
+        <div class="detail-set" id="detailSet"></div>
+        <span class="rarity-badge" id="detailRarity"></span>
+      </div>
+    </div>
+    <div class="divider"></div>
+    <div class="section-label">Piyasa Fiyatları (TCGPlayer)</div>
+    <div class="prices-grid" id="pricesGrid"></div>
+    <div class="kur-note" id="kurNote"></div>
+    <a class="tcg-link" id="tcgLink" href="#" target="_blank">TCGPlayer'da gör →</a>
+  </div>
+
+</div>
+
+<script>
+let USD_TO_TRY = 38.5;
+
+async function fetchExchangeRate() {
+  try {
+    const res = await fetch('https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json');
+    const data = await res.json();
+    if (data?.usd?.try) {
+      USD_TO_TRY = data.usd.try;
+      document.getElementById('kurBadge').textContent = `$1 = ₺${USD_TO_TRY.toFixed(2)}`;
+    }
+  } catch(e) {
+    document.getElementById('kurBadge').textContent = `$1 = ₺${USD_TO_TRY} (sabit)`;
+  }
+}
+fetchExchangeRate();
+
+// FILE HANDLING
+function handleFile(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const url = URL.createObjectURL(file);
+  document.getElementById('preview').src = url;
+  document.getElementById('preview-wrap').style.display = 'block';
+  document.getElementById('uploadArea').style.display = 'none';
+  document.getElementById('scanBtn').style.display = 'block';
+  clearResults();
+}
+
+function resetUpload() {
+  document.getElementById('preview-wrap').style.display = 'none';
+  document.getElementById('uploadArea').style.display = 'flex';
+  document.getElementById('scanBtn').style.display = 'none';
+  document.getElementById('fileInput').value = '';
+  document.getElementById('progressWrap').style.display = 'none';
+  document.getElementById('progressBar').style.width = '0%';
+  clearResults();
+}
+
+function setStatus(msg) {
+  const el = document.getElementById('status');
+  if (!msg) { el.innerHTML = ''; return; }
+  el.innerHTML = msg + '<span class="spinner"></span>';
+}
+
+function setStatusDone(msg) {
+  document.getElementById('status').innerHTML = msg;
+}
+
+function clearResults() {
+  document.getElementById('resultsGrid').innerHTML = '';
+  document.getElementById('detailCard').classList.remove('show');
+  setStatus('');
+}
+
+function setProgress(pct) {
+  const wrap = document.getElementById('progressWrap');
+  const bar = document.getElementById('progressBar');
+  if (pct > 0) { wrap.style.display = 'block'; }
+  bar.style.width = pct + '%';
+  if (pct >= 100) setTimeout(() => { wrap.style.display = 'none'; bar.style.width = '0%'; }, 600);
+}
+
+// OCR WITH TESSERACT
+async function scanCard() {
+  const file = document.getElementById('fileInput').files[0];
+  if (!file) return;
+  clearResults();
+  setStatus('Fotoğraf okunuyor');
+  setProgress(10);
+  document.getElementById('scanBtn').disabled = true;
+
+  try {
+    const result = await Tesseract.recognize(file, 'eng', {
+      logger: m => {
+        if (m.status === 'recognizing text') {
+          setProgress(10 + Math.round(m.progress * 70));
+        }
+      }
+    });
+
+    setProgress(85);
+    const rawText = result.data.text;
+    const cardName = extractCardName(rawText);
+
+    if (!cardName) {
+      setStatusDone('Kart adı okunamadı — elle yazabilirsin');
+      setProgress(100);
+      document.getElementById('scanBtn').disabled = false;
+      return;
+    }
+
+    setStatus(`"${cardName}" okundu, aranıyor`);
+    setProgress(90);
+    document.getElementById('searchInp').value = cardName;
+    document.getElementById('scanBtn').disabled = false;
+    await fetchCards(cardName);
+    setProgress(100);
+
+  } catch(err) {
+    setStatusDone('Okuma başarısız. Kart adını elle yaz.');
+    setProgress(100);
+    document.getElementById('scanBtn').disabled = false;
+  }
+}
+
+function extractCardName(text) {
+  // Pokemon kartlarında isim genellikle ilk satırlarda büyük harfle yazar
+  const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 2);
+  
+  // Pokemon isimlerini içeren satırı bul
+  const pokePattern = /^[A-Z][a-zA-Z\s\-éèêëàâùûü'\.]+$/;
+  const skipWords = ['HP','GX','EX','V','VMAX','VSTAR','Pokémon','Pokemon','Stage','Basic','Item','Trainer','Supporter','Stadium','Energy','Retreat','Weakness','Resistance','Ability','Attack','Special'];
+  
+  for (const line of lines) {
+    const clean = line.replace(/[^a-zA-ZéèêëàâùûüÉÈÊËÀÂÙÛÜ\s\-'\.]/g, '').trim();
+    if (clean.length < 3 || clean.length > 25) continue;
+    if (skipWords.some(w => clean.includes(w))) continue;
+    if (pokePattern.test(clean)) return clean;
+  }
+
+  // Fallback: ilk temiz satır
+  for (const line of lines.slice(0, 5)) {
+    const clean = line.replace(/[^a-zA-ZéèêëàâùûüÉÈÊËÀÂÙÛÜ\s]/g, '').trim();
+    if (clean.length >= 4 && clean.length <= 20 && /^[A-Z]/.test(clean)) return clean;
+  }
+  return null;
+}
+
+// SEARCH
+async function searchCard() {
+  const q = document.getElementById('searchInp').value.trim();
+  if (!q) return;
+  clearResults();
+  setStatus('Aranıyor');
+  await fetchCards(q);
+}
+
+async function fetchCards(query) {
+  try {
+    const res = await fetch(`https://api.pokemontcg.io/v2/cards?q=name:"${encodeURIComponent(query)}"&pageSize=10&orderBy=-set.releaseDate`);
+    const data = await res.json();
+
+    if (!data.data || data.data.length === 0) {
+      setStatusDone('Kart bulunamadı — farklı yazım dene');
+      return;
+    }
+
+    setStatusDone(`${data.data.length} sonuç bulundu`);
+    renderResults(data.data);
+  } catch(err) {
+    setStatusDone('Bağlantı hatası. Tekrar dene.');
+  }
+}
+
+function getLowestPrice(prices) {
+  const order = ['holofoil','reverseHolofoil','normal','1stEditionHolofoil','1stEditionNormal'];
+  for (const t of order) {
+    if (prices[t]?.market) return prices[t].market;
+  }
+  for (const t of order) {
+    if (prices[t]?.mid) return prices[t].mid;
+  }
+  return null;
+}
+
+function renderResults(cards) {
+  const grid = document.getElementById('resultsGrid');
+  grid.innerHTML = '';
+  cards.forEach(card => {
+    const item = document.createElement('div');
+    item.className = 'card-item';
+    item.onclick = () => showDetail(card);
+    const p = card.tcgplayer?.prices ? getLowestPrice(card.tcgplayer.prices) : null;
+    const badge = p
+      ? `<div class="price-badge">₺${Math.round(p * USD_TO_TRY).toLocaleString('tr-TR')}</div>`
+      : `<div class="no-badge">fiyat yok</div>`;
+    item.innerHTML = `
+      <img class="card-thumb" src="${card.images.small}" alt="${card.name}">
+      <div class="card-info">
+        <div class="card-name">${card.name}</div>
+        <div class="card-meta">${card.supertype} · ${card.rarity || '—'}</div>
+        <div class="card-set">${card.set.name} · #${card.number}</div>
+      </div>
+      ${badge}
+    `;
+    grid.appendChild(item);
+  });
+}
+
+function showDetail(card) {
+  document.getElementById('resultsGrid').innerHTML = '';
+  setStatus('');
+
+  const d = document.getElementById('detailCard');
+  d.classList.add('show');
+  document.getElementById('detailImg').src = card.images.large || card.images.small;
+  document.getElementById('detailName').textContent = card.name;
+  document.getElementById('detailSet').textContent = `${card.set.name}\n${card.set.releaseDate?.slice(0,4) || ''} · #${card.number}/${card.set.printedTotal || '?'}`;
+  document.getElementById('detailRarity').textContent = card.rarity || 'Bilinmiyor';
+
+  const tcgUrl = card.tcgplayer?.url || `https://www.tcgplayer.com/search/pokemon/product?q=${encodeURIComponent(card.name)}`;
+  document.getElementById('tcgLink').href = tcgUrl;
+
+  const grid = document.getElementById('pricesGrid');
+  grid.innerHTML = '';
+
+  const prices = card.tcgplayer?.prices;
+  if (!prices) {
+    grid.innerHTML = '<p class="no-price">Bu kart için fiyat verisi yok.</p>';
+    document.getElementById('kurNote').textContent = '';
+    return;
+  }
+
+  const typeNames = {
+    normal: 'Normal',
+    holofoil: 'Holofoil',
+    reverseHolofoil: 'Reverse Holo',
+    '1stEditionHolofoil': '1st Baskı Holo',
+    '1stEditionNormal': '1st Baskı Normal'
+  };
+
+  let found = false;
+  for (const [type, data] of Object.entries(prices)) {
+    const price = data.market || data.mid;
+    if (!price) continue;
+    found = true;
+    const box = document.createElement('div');
+    box.className = 'price-box';
+    box.innerHTML = `
+      <div class="price-type">${typeNames[type] || type}</div>
+      <div class="price-val">₺${Math.round(price * USD_TO_TRY).toLocaleString('tr-TR')}</div>
+      <div class="price-usd">$${price.toFixed(2)}</div>
+    `;
+    grid.appendChild(box);
+  }
+
+  if (!found) grid.innerHTML = '<p class="no-price">Fiyat verisi bulunamadı.</p>';
+  document.getElementById('kurNote').textContent = `TCGPlayer piyasa fiyatı · $1 ≈ ₺${USD_TO_TRY} kuru ile hesaplandı`;
+}
+
+function closeDetail() {
+  document.getElementById('detailCard').classList.remove('show');
+}
+
+// DRAG & DROP
+const ua = document.getElementById('uploadArea');
+ua.addEventListener('dragover', e => { e.preventDefault(); ua.style.borderColor='var(--blue)'; ua.style.background='var(--blue-dim)'; });
+ua.addEventListener('dragleave', () => { ua.style.borderColor=''; ua.style.background=''; });
+ua.addEventListener('drop', e => {
+  e.preventDefault(); ua.style.borderColor=''; ua.style.background='';
+  const file = e.dataTransfer.files[0];
+  if (file?.type.startsWith('image/')) {
+    const dt = new DataTransfer(); dt.items.add(file);
+    document.getElementById('fileInput').files = dt.files;
+    handleFile({ target: { files: [file] } });
+  }
+});
+</script>
+</body>
+</html>
